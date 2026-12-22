@@ -83,6 +83,62 @@ For GitHub, set `GITHUB_MODE=live`, `GITHUB_ORG` and `GITHUB_MCP_TOKEN` in your 
 
 The local dashboard is read-only and accessible to local users. Keep the HTTP listener on loopback for local use.
 
+## Connect VS Code Copilot
+
+1. Open the project in VS Code and create `.vscode/mcp.json`.
+2. Add the configuration below. VS Code starts the proxy automatically.
+3. Run **MCP: List Servers** from the Command Palette, start `ado-code-mode`, and approve the server if prompted.
+4. Open Copilot Chat in Agent mode and enable its tools.
+
+```json
+{
+  "servers": {
+    "ado-code-mode": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--env-file-if-exists=${workspaceFolder}/.env",
+        "${workspaceFolder}/src/index.ts"
+      ],
+      "env": {
+        "MCP_TRANSPORT": "stdio",
+        "DASHBOARD_ENABLED": "false"
+      }
+    }
+  }
+}
+```
+
+Use absolute paths to this project if you open a different workspace. Stdio does not require an HTTP bearer token.
+
+### Connect to a running dashboard instance
+
+If `npm run dashboard` is already running, use this HTTP configuration instead. Enter the same token as `MCP_BEARER_TOKEN` when prompted.
+
+```json
+{
+  "servers": {
+    "ado-code-mode": {
+      "type": "http",
+      "url": "http://127.0.0.1:3000/mcp",
+      "headers": {
+        "Authorization": "Bearer ${input:ado-mcp-token}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "ado-mcp-token",
+      "description": "MCP bearer token",
+      "password": true
+    }
+  ]
+}
+```
+
+See the [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) for other options.
+
 ## Learn more
 
 [Setup and agent wiring](docs/guide.md#connect-an-agent) · [GitHub configuration](docs/guide.md#automatic-github-fallback) · [Example workflows](docs/guide.md#example-workflows) · [Safety and limits](docs/guide.md#safety-and-limits) · [Cost methodology](docs/guide.md#cost-and-performance)
