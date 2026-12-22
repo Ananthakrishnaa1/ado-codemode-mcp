@@ -81,8 +81,7 @@ Install Node.js 26 or later and the project dependencies. Fixture mode runs with
 ```powershell
 npm ci
 Copy-Item .env.example .env  # Skip if .env already exists
-# Set ADO_ORG_URL, authentication and a random MCP_BEARER_TOKEN in .env first.
-# Generate a token with: node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+# Set ADO_ORG_URL and authentication in .env first.
 npm test
 npm run dashboard
 ```
@@ -97,7 +96,7 @@ Launch the proxy and dashboard together.
 npm run dashboard
 ```
 
-Open [http://127.0.0.1:3001](http://127.0.0.1:3001). This command uses HTTP for MCP on port 3000 and requires a random `MCP_BEARER_TOKEN` of at least 32 characters. Store it privately in `.env`. For stdio, set `DASHBOARD_ENABLED=true` and use the normal stdio launch instead.
+Open [http://127.0.0.1:3001](http://127.0.0.1:3001). This command uses local HTTP for MCP on port 3000. For stdio, set `DASHBOARD_ENABLED=true` and use the normal stdio launch instead.
 
 The dashboard shows ADO and GitHub connection status, last checks, a searchable tool directory with descriptions, hourly call volume, failures and recent activity. It refreshes every 10 seconds. Connection checks run every `HEALTH_INTERVAL_MS`. When available, the dashboard enables read-only API probes using project listing or the GitHub identity tool. Otherwise it checks MCP tool listing. Set `HEALTH_API_PROBES=false` to use MCP checks only. An API probe failure marks the connection degraded and allows other authorized tools to keep working.
 
@@ -156,7 +155,7 @@ For clients that accept a `mcpServers` configuration, use absolute paths. Replac
 
 On Windows, use escaped backslashes in JSON paths. For VS Code, place the server under `servers` in `.vscode/mcp.json` and add `"type": "stdio"` to its entry. Launch Node directly so stdout contains only MCP messages. A compiled deployment can point at `dist/index.js`.
 
-For HTTP clients, configure a Streamable HTTP server with the endpoint URL. Send `MCP_BEARER_TOKEN` in the `Authorization: Bearer ...` header. HTTP requires a token for every bind address. HTTP uses sessions and supports POST and DELETE. GET returns 405. Origin and loopback Host checks protect local browser access. Use TLS and an authenticated reverse proxy for remote deployments.
+For HTTP clients, configure a Streamable HTTP server at `http://127.0.0.1:3000/mcp`. Local HTTP requires no token and binds only to loopback. HTTP uses sessions and supports POST and DELETE. GET returns 405. Host and Origin checks protect browser access. Do not expose this endpoint remotely.
 
 ## Live Azure DevOps
 
@@ -349,7 +348,7 @@ See `.env.example` for defaults. Environment variables take precedence over the 
 | `ADO_UPSTREAM_ENV_ALLOWLIST`, `GITHUB_UPSTREAM_ENV_ALLOWLIST` | Extra environment variable names for custom upstreams |
 | `ADO_UPSTREAM_URL`, `ADO_UPSTREAM_BEARER` | Custom HTTP endpoint and bearer token |
 | `MCP_TRANSPORT`, `MCP_HOST`, `MCP_PORT` | Listener settings |
-| `MCP_BEARER_TOKEN`, `MCP_ALLOWED_ORIGINS` | HTTP authentication and comma-separated allowed origins |
+| `MCP_ALLOWED_ORIGINS` | Optional comma-separated browser origins; leave empty for local use |
 | `ADO_ALLOW_WRITES`, `ADO_WRITE_ALLOWLIST` | Write enablement and raw write tool allowlist |
 | `SANDBOX_TIMEOUT_MS`, `UPSTREAM_TIMEOUT_MS` | Execution and upstream request timeouts |
 | `MAX_TOOL_CALLS`, `MAX_PAYLOAD_BYTES`, `MAX_OUTPUT_BYTES` | Per-execution call and size limits |

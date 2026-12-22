@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createInterface } from "node:readline";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { config, type Config } from "./config.ts";
 import { FederatedUpstream } from "./federation.ts";
@@ -11,10 +11,6 @@ import { Server } from "./server.ts";
 import { log, setLogSink } from "./security.ts";
 import { closeWorkerRuntime } from "./sandbox.ts";
 
-function equal(a: string, b: string): boolean {
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-}
 async function serveHttp(cfg: Config, server: Server) {
   const sessions = new Map<string, number>();
   const http = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -30,7 +26,6 @@ async function serveHttp(cfg: Config, server: Server) {
       const origin = req.headers.origin;
       if (origin && !cfg.origins.includes(origin) && !["http://localhost:" + cfg.port,
         "http://127.0.0.1:" + cfg.port, "http://[::1]:" + cfg.port].includes(origin)) { reply(403); return; }
-      if (cfg.bearer && !equal(req.headers.authorization || "", "Bearer " + cfg.bearer)) { reply(401); return; }
       const now = Date.now();
       for (const [id, time] of sessions) if (now - time > 30 * 60 * 1000) sessions.delete(id);
       const session = req.headers["mcp-session-id"];

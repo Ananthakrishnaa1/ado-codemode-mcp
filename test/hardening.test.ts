@@ -18,7 +18,7 @@ test("upstreams receive only platform and explicitly selected variables", () => 
   assert.throws(() => upstreamEnvironment(source, "github", "", ["ADO_PAT"]), /Unsafe/);
 });
 
-test("HTTP requires a valid bearer token on loopback too", () => {
+test("HTTP is token-free on loopback and rejects external binds", () => {
   const saved = { ...process.env };
   try {
     process.env.MCP_TRANSPORT = "http";
@@ -26,9 +26,10 @@ test("HTTP requires a valid bearer token on loopback too", () => {
     process.env.ADO_MODE = "fixture";
     process.env.GITHUB_MODE = "off";
     delete process.env.MCP_BEARER_TOKEN;
-    assert.throws(() => config(), /MCP_BEARER_TOKEN/);
-    process.env.MCP_BEARER_TOKEN = "a".repeat(32);
-    assert.equal(config().bearer, "a".repeat(32));
+    assert.equal(config().transport, "http");
+    process.env.MCP_HOST = "0.0.0.0";
+    assert.throws(() => config(), /loopback/);
+    process.env.MCP_HOST = "127.0.0.1";
     process.env.MCP_TRANSPORT = "stdio";
     delete process.env.MCP_BEARER_TOKEN;
     assert.doesNotThrow(() => config());

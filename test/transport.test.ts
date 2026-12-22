@@ -82,7 +82,7 @@ test("streamable HTTP endpoint checks sessions and origin", async () => {
   await new Promise<void>(resolve => reserve.close(() => resolve()));
   const child = spawn(process.execPath, ["src/index.ts"], { cwd: root,
     env: { ...process.env, ADO_MODE: "fixture", GITHUB_MODE: "fixture", DASHBOARD_ENABLED: "false", SQLITE_PATH: ":memory:", MCP_TRANSPORT: "http", MCP_HOST: "127.0.0.1",
-      MCP_PORT: String(port), MCP_BEARER_TOKEN: "test-secret" }, stdio: "pipe" });
+      MCP_PORT: String(port) }, stdio: "pipe" });
   child.stdout.resume();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -91,7 +91,7 @@ test("streamable HTTP endpoint checks sessions and origin", async () => {
       child.once("exit", () => { clearTimeout(timer); reject(new Error("Server exited")); });
     });
     const url = "http://127.0.0.1:" + port + "/mcp";
-    const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer test-secret" };
+    const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
     const post = (body: unknown, extra = {}) => fetch(url, { method: "POST", headers: { ...headers, ...extra }, body: JSON.stringify(body) });
     const init = await post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
     const session = init.headers.get("mcp-session-id")!;

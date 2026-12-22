@@ -1,5 +1,3 @@
-import { isIP } from "node:net";
-
 function numberEnv(name: string, fallback: number, min: number, max: number): number {
   const n = Number(process.env[name] || fallback);
   if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error("Invalid " + name);
@@ -50,10 +48,8 @@ export function config() {
     throw new Error("GITHUB_MCP_TOKEN is required for the official GitHub remote server");
   const transport = choice("MCP_TRANSPORT", "stdio", ["stdio", "http"]);
   const host = process.env.MCP_HOST || "127.0.0.1";
-  const bearer = process.env.MCP_BEARER_TOKEN || "";
-  if (transport === "http" && !/^[A-Za-z0-9._~+\/-]{32,}={0,2}$/.test(bearer))
-    throw new Error("MCP_BEARER_TOKEN must be a bearer token of at least 32 characters for HTTP transport");
-  if (transport === "http" && !isIP(host) && host !== "localhost") throw new Error("MCP_HOST must be an IP address or localhost");
+  if (transport === "http" && !["127.0.0.1", "::1", "localhost"].includes(host))
+    throw new Error("MCP_HOST must be loopback for unauthenticated HTTP transport");
   const upstreamUrl = process.env.ADO_UPSTREAM_URL || "";
   if (upstreamUrl) {
     const url = new URL(upstreamUrl);
@@ -69,7 +65,7 @@ export function config() {
     if (auth === "envvar" && !process.env.ADO_OAUTH_TOKEN) throw new Error("ADO_OAUTH_TOKEN is required for envvar authentication");
   }
   return {
-    mode, adoConfigured, transport, host, bearer, org, auth, upstreamUrl, args: args as string[],
+    mode, adoConfigured, transport, host, org, auth, upstreamUrl, args: args as string[],
     adoEnvAllowlist: envKeys("ADO_UPSTREAM_ENV_ALLOWLIST"),
     githubEnvAllowlist: envKeys("GITHUB_UPSTREAM_ENV_ALLOWLIST"),
     githubMode, githubOrg, githubCommand, githubUrl, githubToken, githubArgs: githubArgs as string[],

@@ -54,22 +54,20 @@ Requires Node.js 26+.
 ```powershell
 npm ci
 Copy-Item .env.example .env  # Skip if .env already exists
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Set `ADO_ORG_URL` and `ADO_AUTH` in your private `.env`. Copy the generated value into `MCP_BEARER_TOKEN`. HTTP requires a random token of at least 32 characters, including on localhost. The dashboard command starts HTTP mode.
+Set `ADO_ORG_URL` and `ADO_AUTH` in your private `.env`.
 
 ```dotenv
 ADO_ORG_URL=https://dev.azure.com/<organization>
 ADO_AUTH=interactive
-MCP_BEARER_TOKEN=<generated-token>
 ```
 
 ```powershell
 npm run dashboard
 ```
 
-Open [Dashboard](http://127.0.0.1:3001/) · MCP endpoint `http://127.0.0.1:3000/mcp`
+Open [Dashboard](http://127.0.0.1:3001/). The local MCP endpoint is `http://127.0.0.1:3000/mcp`.
 
 For GitHub, set `GITHUB_MODE=live`, `GITHUB_ORG` and `GITHUB_MCP_TOKEN` in your private `.env`.
 
@@ -78,7 +76,7 @@ For GitHub, set `GITHUB_MODE=live`, `GITHUB_ORG` and `GITHUB_MCP_TOKEN` in your 
 - The official ADO MCP is pinned in the lockfile and launched from the local installation.
 - `npm audit` currently flags its MSAL 5 dependency ([advisory](https://github.com/advisories/GHSA-xcx6-jx8p-x3h5)). Until the upstream server updates, prefer `ADO_AUTH=azcli` with an active Azure CLI login or `ADO_AUTH=pat` with a scoped PAT over interactive sign-in.
 - Upstream processes receive a restricted environment. Use `ADO_UPSTREAM_ENV_ALLOWLIST` or `GITHUB_UPSTREAM_ENV_ALLOWLIST` for additional variables needed by custom commands.
-- HTTP clients must send `Authorization: Bearer <generated-token>`. Keep the token private and use the same value as `MCP_BEARER_TOKEN`.
+- Local HTTP clients need no MCP token. HTTP binds to loopback only.
 - For stdio clients, run `npm start` with `MCP_TRANSPORT=stdio`. Set `DASHBOARD_ENABLED=true` to also show the dashboard.
 - Writes are disabled by default. Use dry runs and enable writes only when needed.
 
@@ -87,9 +85,11 @@ The local dashboard is read-only and accessible to local users. Keep the HTTP li
 ## Connect VS Code Copilot
 
 1. Open the project in VS Code and create `.vscode/mcp.json`.
-2. Add the configuration below. VS Code starts the proxy automatically.
-3. Run **MCP: List Servers** from the Command Palette, start `ado-code-mode`, and approve the server if prompted.
-4. Open Copilot Chat in Agent mode and enable its tools.
+2. Add the configuration below.
+3. Open Copilot Chat in Agent mode.
+4. Run **MCP: List Servers**, start `ado-code-mode` if needed, and approve the server and its tools when prompted.
+
+If VS Code says to send a message first, send a message in Copilot Chat and retry starting the server.
 
 ```json
 {
@@ -110,33 +110,24 @@ The local dashboard is read-only and accessible to local users. Keep the HTTP li
 }
 ```
 
-Use absolute paths to this project if you open a different workspace. Stdio does not require an HTTP bearer token.
+Use absolute paths to this project if you open a different workspace.
 
 ### Connect to a running dashboard instance
 
-If `npm run dashboard` is already running, use this HTTP configuration instead. Enter the same token as `MCP_BEARER_TOKEN` when prompted.
+If `npm run dashboard` is already running, use this HTTP configuration instead. No MCP token is required.
 
 ```json
 {
   "servers": {
     "ado-code-mode": {
       "type": "http",
-      "url": "http://127.0.0.1:3000/mcp",
-      "headers": {
-        "Authorization": "Bearer ${input:ado-mcp-token}"
-      }
+      "url": "http://127.0.0.1:3000/mcp"
     }
-  },
-  "inputs": [
-    {
-      "type": "promptString",
-      "id": "ado-mcp-token",
-      "description": "MCP bearer token",
-      "password": true
-    }
-  ]
+  }
 }
 ```
+
+Restart the dashboard and the VS Code MCP server after changing the configuration. Port 3001 is the dashboard; port 3000 is the MCP endpoint.
 
 See the [VS Code MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) for other options.
 
