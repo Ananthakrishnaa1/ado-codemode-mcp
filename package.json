@@ -1,0 +1,24 @@
+{
+  "name": "ado-codemode-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Code Mode MCP proxy for Azure DevOps",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=26.0.0" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "dev": "node --watch --env-file-if-exists=.env src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start:dist": "node --env-file-if-exists=.env dist/index.js",
+    "dashboard": "node --env-file-if-exists=.env src/dashboard-run.ts",
+    "dashboard:dist": "node --env-file-if-exists=.env dist/dashboard-run.js",
+    "demo": "node src/demo.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "typescript": "^5.9.0"
+  }
+}

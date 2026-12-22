@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="312" viewBox="0 0 1040 312" role="img" aria-labelledby="title desc">
+<title id="title">Code Mode proxy architecture</title>
+<desc id="desc">An agent accesses three tools on the proxy. The proxy hosts the sandbox and mediates calls to Azure DevOps and GitHub. It records audit metadata in SQLite.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#718278"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="310" rx="14" fill="#f6f7f3" stroke="#d9dfd6"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#24332c">
+  <rect x="26" y="100" width="208" height="110" rx="10" fill="#fff" stroke="#ccd5cb"/>
+  <text x="44" y="129" font-size="18" font-weight="700">AI agent</text>
+  <text x="44" y="153" font-size="13" fill="#56655b">Discover tools</text>
+  <text x="44" y="172" font-size="13" fill="#56655b">Run a short script</text>
+  <text x="44" y="191" font-size="13" fill="#56655b">Read compact results</text>
+  <path d="M234 155H312" fill="none" stroke="#718278" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="322" y="22" width="368" height="268" rx="12" fill="#e7efe7" stroke="#99b39f"/>
+  <text x="342" y="51" font-size="18" font-weight="700" fill="#23563c">Code Mode proxy</text>
+  <text x="342" y="73" font-size="13" fill="#476552">Host · credentials and call policies</text>
+  <rect x="341" y="88" width="330" height="75" rx="7" fill="#fff" stroke="#bccabd"/>
+  <text x="356" y="111" font-size="14" font-weight="700">MCP interface</text>
+  <text x="356" y="134" font-family="Consolas,monospace" font-size="12" fill="#40554a">search_tools · describe_tool</text>
+  <text x="356" y="151" font-family="Consolas,monospace" font-size="12" fill="#40554a">execute_code</text>
+  <rect x="341" y="176" width="330" height="94" rx="7" fill="#fff" stroke="#91ad99" stroke-dasharray="5 4"/>
+  <text x="356" y="201" font-size="14" font-weight="700">Execution sandbox</text>
+  <text x="356" y="222" font-family="Consolas,monospace" font-size="13" fill="#23563c">await ado.searchCode(...)</text>
+  <text x="356" y="248" font-size="12" fill="#56655b">Calls are mediated by the host</text>
+  <path d="M690 128H736V66H788 M736 128V156H788 M736 156V247H788" fill="none" stroke="#718278" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="798" y="34" width="215" height="64" rx="9" fill="#fff" stroke="#ccd5cb"/>
+  <text x="814" y="61" font-size="16" font-weight="700">Azure DevOps</text>
+  <text x="814" y="81" font-size="12" fill="#56655b">MCP upstream</text>
+  <rect x="798" y="124" width="215" height="64" rx="9" fill="#fff" stroke="#ccd5cb"/>
+  <text x="814" y="151" font-size="16" font-weight="700">GitHub</text>
+  <text x="814" y="171" font-size="12" fill="#56655b">Optional MCP upstream</text>
+  <rect x="798" y="215" width="215" height="64" rx="9" fill="#fff" stroke="#ccd5cb"/>
+  <text x="814" y="242" font-size="16" font-weight="700">SQLite</text>
+  <text x="814" y="262" font-size="12" fill="#56655b">Audit metadata</text>
+</g>
+</svg>
+
