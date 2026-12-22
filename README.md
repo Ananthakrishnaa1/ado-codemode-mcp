@@ -16,20 +16,7 @@ LLMs are better at writing code than calling tools — they've seen millions of 
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    subgraph Runtime["Local Miniflare / workerd"]
-        Runner["DynamicWorkerExecutor"] --> Guest["Dynamic Worker"]
-    end
-    Agent["Copilot / MCP agent"] --> Proxy["Local MCP proxy"]
-    Proxy --> Runner
-    Guest --> Bridge["Host tool bridge"]
-    Bridge --> ADO["Azure DevOps MCP"]
-    Bridge --> GitHub["GitHub MCP"]
-    Proxy --> Audit["SQLite audit log"]
-    Proxy --> Dashboard
-    Dashboard["Local dashboard"] --> Audit
-```
+![Local Code Mode architecture](docs/codemode-flow.svg)
 
 The host owns credentials and authorizes tool calls. Generated code runs in the Worker with outbound networking disabled. Live ADO and GitHub requests use the host connection.
 
@@ -56,12 +43,14 @@ npm ci
 Copy-Item .env.example .env  # Skip if .env already exists
 ```
 
-Set `ADO_ORG_URL` and `ADO_AUTH` in your private `.env`.
+Set `ADO_ORG_URL` and `ADO_AUTH` in your private `.env`. For example, to use an existing Azure CLI login:
 
 ```dotenv
 ADO_ORG_URL=https://dev.azure.com/<organization>
-ADO_AUTH=interactive
+ADO_AUTH=azcli
 ```
+
+Run `az login` first if you are not signed in. Other authentication options are described in [the setup guide](docs/guide.md#connect-an-agent).
 
 ```powershell
 npm run dashboard
