@@ -83,7 +83,7 @@ test("dashboard serves live telemetry, assets and protects its origin", async ()
     cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "pipe",
     env: { ...process.env, ADO_MODE: "fixture", GITHUB_MODE: "fixture", DASHBOARD_ENABLED: "false",
       DASHBOARD_PORT: String(dashboardPort), SQLITE_PATH: ":memory:", SQLITE_ENABLED: "true",
-      MCP_TRANSPORT: "stdio", MCP_HOST: "127.0.0.1", MCP_PORT: String(mcpPort), MCP_BEARER_TOKEN: "" },
+      MCP_TRANSPORT: "stdio", MCP_HOST: "127.0.0.1", MCP_PORT: String(mcpPort), MCP_BEARER_TOKEN: "a".repeat(32) },
   });
   child.stdout.resume();
   try {
@@ -100,7 +100,7 @@ test("dashboard serves live telemetry, assets and protects its origin", async ()
     assert.equal((await fetch(base + "/api/overview", { headers: { origin: "https://evil.invalid" } })).status, 403);
     const mcp = "http://127.0.0.1:" + mcpPort + "/mcp";
     const post = (message: unknown, session = "") => fetch(mcp, { method: "POST", headers: {
-      "content-type": "application/json", accept: "application/json, text/event-stream",
+      "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer " + "a".repeat(32),
       ...(session ? { "mcp-session-id": session } : {}),
     }, body: JSON.stringify(message) });
     const init = await post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });

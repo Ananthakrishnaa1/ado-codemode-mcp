@@ -1,9 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
-import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
 import type { Config } from "./config.ts";
 import { log } from "./security.ts";
 import { object, type JsonObject, type Tool, type Upstream } from "./types.ts";
+import { upstreamEnvironment } from "./upstream-env.ts";
+
+const require = createRequire(import.meta.url);
 
 export const protocolVersion = "2025-06-18";
 export function unwrap(value: unknown): unknown {
@@ -39,18 +42,13 @@ export class McpUpstream implements Upstream {
     const c = this.cfg;
     if (!c.upstreamUrl) {
       let command = c.command, args = c.args;
-      const env = { ...process.env };
-      for (const key of Object.keys(env)) {
-        if (/^MCP_BEARER_TOKEN$/i.test(key) || (this.github ? /^(ADO_|PERSONAL_ACCESS_TOKEN|AZURE_)/i.test(key) :
-            /^(GITHUB_MCP_TOKEN|GITHUB_PERSONAL_ACCESS_TOKEN|GITHUB_TOKEN)$/i.test(key))) delete env[key];
-      }
+      const env = upstreamEnvironment(process.env, this.github ? "github" : "ado", c.auth,
+        this.github ? c.githubEnvAllowlist : c.adoEnvAllowlist);
       if (this.github && this.bearer) env.GITHUB_PERSONAL_ACCESS_TOKEN = this.bearer;
       if (this.github) env.GITHUB_READ_ONLY = "1";
       if (!command) {
-        command = process.platform === "win32" ? process.execPath : "npx";
-        args = process.platform === "win32"
-          ? [join(dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js"), "-y", "@azure-devops/mcp", c.org, "--authentication", c.auth]
-          : ["-y", "@azure-devops/mcp", c.org, "--authentication", c.auth];
+        command = process.execPath;
+        args = [require.resolve("@azure-devops/mcp/dist/index.js"), c.org, "--authentication", c.auth];
         if (c.project) env.ado_mcp_project = c.project;
         if (c.auth === "pat") env.PERSONAL_ACCESS_TOKEN = Buffer.from("ado:" + process.env.ADO_PAT).toString("base64");
         if (c.auth === "envvar") env.ADO_MCP_AUTH_TOKEN = process.env.ADO_OAUTH_TOKEN;

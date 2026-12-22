@@ -27,6 +27,12 @@ const actionReads: Record<string, Set<string>> = {
   wit_query: new Set(["get", "get_results"]),
   work: new Set(["list_iterations", "list_team_iterations", "get_team_settings", "get_team_capacity", "get_iteration_capacities"]),
 };
+const knownActions = new Set(["get", "get_batch", "list", "list_comments", "get_content", "list_directory",
+  "list_wikis", "get_wiki", "list_pages", "get_page", "get_page_content", "create", "update",
+  "delete", "add", "remove", "list_revisions", "get_type", "list_for_iteration", "list_by_commits"]);
+export function safeAction(value: unknown): string | null {
+  return typeof value === "string" && knownActions.has(value) ? value : null;
+}
 export function classify(tool: Tool, args: Record<string, unknown> = {}): Kind {
   if (Object.hasOwn(actionReads, tool.name)) return typeof args.action === "string" && actionReads[tool.name].has(args.action) ? "read" : "write";
   return reads.has(tool.name) && !Object.hasOwn(args, "action") ? "read" : "write";

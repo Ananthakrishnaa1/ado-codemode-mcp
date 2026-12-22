@@ -5,7 +5,9 @@
   "description": "Code Mode MCP proxy for Azure DevOps",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=26.0.0" },
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.ts",
     "dev": "node --watch --env-file-if-exists=.env src/index.ts",
@@ -20,5 +22,14 @@
   "devDependencies": {
     "@types/node": "^26.0.0",
     "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "@azure-devops/mcp": "2.11.1",
+    "@cfworker/json-schema": "^4.1.9",
+    "@cloudflare/codemode": "^0.5.11",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "esbuild": "^0.28.2",
+    "miniflare": "^4.20260730.0",
+    "zod": "^4.6.7"
   }
 }

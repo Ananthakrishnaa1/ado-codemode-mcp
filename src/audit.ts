@@ -1,10 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { Database, Statement } from "node:sqlite";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
 import type { Config } from "./config.ts";
+import { safeAction } from "./security.ts";
 
 export interface AuditEvent {
   time: string; event: string; provider: string; tool: string | null;
+  kind: string | null; action: string | null;
   executionId: string | null;
   durationMs: number | null; ok: number | null; mutated: number | null;
   dryRun: number | null; calls: number | null; count: number | null; status: string | null;
@@ -18,14 +20,16 @@ function eventFrom(entry: Record<string, unknown>): AuditEvent | undefined {
   const provider = tool ? (tool.startsWith("github__") ? "github" : "ado") :
     entry.provider === "ado" || entry.provider === "github" ? entry.provider : "proxy";
   return { time: String(entry.time || new Date().toISOString()), event, provider, tool,
+    kind: event === "upstream_call" && (entry.kind === "read" || entry.kind === "write") ? entry.kind : null,
+    action: event === "upstream_call" ? safeAction(entry.action) : null,
     executionId: typeof entry.executionId === "string" && /^[a-f0-9-]{36}$/.test(entry.executionId) ? entry.executionId : null,
     durationMs: num(entry.durationMs), ok: bool(entry.ok), mutated: bool(entry.mutated),
     dryRun: bool(entry.dryRun), calls: num(entry.upstreamCalls), count: num(entry.count),
     status: typeof entry.status === "string" && ["connecting", "connected", "degraded", "disabled"].includes(entry.status) ? entry.status : null };
 }
 export class AuditStore {
-  private db?: Database;
-  private insert?: Statement;
+  private db?: DatabaseSync;
+  private insert?: StatementSync;
   private cfg: Config;
   private memory: AuditEvent[] = [];
   private writes = 0;
@@ -33,18 +37,19 @@ export class AuditStore {
   constructor(cfg: Config) { this.cfg = cfg; }
   async open() {
     if (!this.cfg.sqliteEnabled) return;
-    const { Database } = await import("node:sqlite");
+    const { DatabaseSync } = await import("node:sqlite");
     const path = this.cfg.sqlitePath === ":memory:" ? ":memory:" : resolve(this.cfg.sqlitePath);
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-    this.db = new Database(path);
+    this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000; " +
       "CREATE TABLE IF NOT EXISTS audit_events (id INTEGER PRIMARY KEY, time TEXT NOT NULL, event TEXT NOT NULL, " +
       "provider TEXT NOT NULL, tool TEXT, duration_ms INTEGER, ok INTEGER, mutated INTEGER, dry_run INTEGER, " +
-      "calls INTEGER, count INTEGER, status TEXT, execution_id TEXT) STRICT; " +
+      "calls INTEGER, count INTEGER, status TEXT, execution_id TEXT, kind TEXT, action TEXT) STRICT; " +
       "CREATE INDEX IF NOT EXISTS audit_time ON audit_events(time);");
-    if (!this.db.prepare("PRAGMA table_info(audit_events)").all().some(row => row.name === "execution_id"))
-      this.db.exec("ALTER TABLE audit_events ADD COLUMN execution_id TEXT");
-    this.insert = this.db.prepare("INSERT INTO audit_events (time,event,provider,tool,duration_ms,ok,mutated,dry_run,calls,count,status,execution_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+    const columns = this.db.prepare("PRAGMA table_info(audit_events)").all();
+    for (const column of ["execution_id", "kind", "action"])
+      if (!columns.some(row => row.name === column)) this.db.exec("ALTER TABLE audit_events ADD COLUMN " + column + " TEXT");
+    this.insert = this.db.prepare("INSERT INTO audit_events (time,event,provider,tool,duration_ms,ok,mutated,dry_run,calls,count,status,execution_id,kind,action) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     this.prune();
   }
   private prune() {
@@ -60,7 +65,7 @@ export class AuditStore {
     if (this.memory.length > 200) this.memory.pop();
     if (!this.insert || this.failed) return;
     try {
-      this.insert.run(e.time, e.event, e.provider, e.tool, e.durationMs, e.ok, e.mutated, e.dryRun, e.calls, e.count, e.status, e.executionId);
+      this.insert.run(e.time, e.event, e.provider, e.tool, e.durationMs, e.ok, e.mutated, e.dryRun, e.calls, e.count, e.status, e.executionId, e.kind, e.action);
       if (++this.writes % 100 === 0) this.prune();
     } catch {
       this.failed = true;
@@ -71,7 +76,7 @@ export class AuditStore {
   recent(limit = 50): AuditEvent[] {
     limit = Math.max(1, Math.min(200, limit));
     if (!this.db || this.failed) return this.memory.slice(0, limit);
-    return this.db.prepare("SELECT time,event,provider,tool,duration_ms AS durationMs,ok,mutated,dry_run AS dryRun,calls,count,status,execution_id AS executionId FROM audit_events ORDER BY id DESC LIMIT ?").all(limit) as unknown as AuditEvent[];
+    return this.db.prepare("SELECT time,event,provider,tool,duration_ms AS durationMs,ok,mutated,dry_run AS dryRun,calls,count,status,execution_id AS executionId,kind,action FROM audit_events ORDER BY id DESC LIMIT ?").all(limit) as unknown as AuditEvent[];
   }
   stats() {
     const cutoff = new Date(Date.now() - 86400000).toISOString();

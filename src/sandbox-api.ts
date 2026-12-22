@@ -1,4 +1,4 @@
-// This function is serialized into a fresh VM realm. Keep it free of host closures.
+// Serialized into the Dynamic Worker. Keep it free of host closures.
 export function guestBootstrap() {
   const g = globalThis as any;
   let sequence = 0;
@@ -16,7 +16,7 @@ export function guestBootstrap() {
     getWorkItemContext: (args: unknown) => request("workItem", args),
     readWikiPage: (args: unknown) => request("wiki", args),
     updateTaskDescription: (args: unknown) => request("updateTask", args),
-    async bundleContext(input: { workItemIds?: number[]; codeQueries?: unknown[]; wikiPaths?: { wikiId: string; path: string }[] }): Promise<{ trust: string; sources: unknown[]; errors: unknown[] }> {
+    async bundleContext(input: { workItemIds?: number[]; codeQueries?: unknown[]; wikiPaths?: { wikiId: string; path: string; includeSubpages?: boolean }[] }): Promise<{ trust: string; sources: unknown[]; errors: unknown[] }> {
       const seen = new Set<string>();
       const tasks: { key: string; run: () => Promise<unknown> }[] = [];
       const add = (key: string, run: () => Promise<unknown>) => {

@@ -1,6 +1,6 @@
 import type { Config } from "./config.ts";
 import { randomUUID } from "node:crypto";
-import { capped, classify, log, mayWrite, scrub } from "./security.ts";
+import { capped, classify, log, mayWrite, safeAction, scrub } from "./security.ts";
 import { integer, object, string, type JsonObject, type Tool, type Upstream } from "./types.ts";
 
 export const START = "<!-- agent-repo-context:start -->";
@@ -68,10 +68,10 @@ export class Adapter {
     if (kind === "write") this.mutated = true; // A failed response can still mean a committed write.
     try {
       const value = await this.upstream.call(name, args);
-      log("upstream_call", { name, kind, executionId: this.executionId, durationMs: Date.now() - started, ok: true });
+      log("upstream_call", { name, kind, action: safeAction(args.action), executionId: this.executionId, durationMs: Date.now() - started, ok: true });
       return value;
     } catch (e) {
-      log("upstream_call", { name, kind, executionId: this.executionId, durationMs: Date.now() - started, ok: false });
+      log("upstream_call", { name, kind, action: safeAction(args.action), executionId: this.executionId, durationMs: Date.now() - started, ok: false });
       throw e;
     }
   }

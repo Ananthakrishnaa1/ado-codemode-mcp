@@ -45,7 +45,7 @@ return await ado.bundleContext({
 
 The proxy owns credentials and upstream connections. The execution sandbox receives a limited `ado` interface. GitHub code search can be used explicitly or as a fallback when ADO returns no matches or lacks a search tool. SQLite stores operational metadata locally.
 
-This is a Node.js implementation inspired by Cloudflare's design. It does not require Cloudflare Workers. Node isolation has different security properties from Workers; see [Safety and limits](#safety-and-limits) before running untrusted code.
+The proxy uses the `@cloudflare/codemode` MCP wrapper and Dynamic Worker executor. Public discovery remains lazy, and the host enforces write policies for SDK-dispatched calls. See [Execution runtime](#execution-runtime) for limitations.
 
 ## Cost and performance
 
@@ -76,11 +76,13 @@ Cloudflare's article describes the design and qualitative benefits. This reposit
 
 ## Local quick start
 
-Install Node.js 26 or later. The server and tests use Node built-ins, so fixture mode runs without installing packages.
+Install Node.js 26 or later and the project dependencies. Fixture mode runs without ADO or GitHub credentials.
 
 ```powershell
+npm ci
 Copy-Item .env.example .env  # Skip if .env already exists
-# Set ADO_ORG_URL and configure authentication in .env first.
+# Set ADO_ORG_URL, authentication and a random MCP_BEARER_TOKEN in .env first.
+# Generate a token with: node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 npm test
 npm run dashboard
 ```
@@ -95,7 +97,7 @@ Launch the proxy and dashboard together.
 npm run dashboard
 ```
 
-Open [http://127.0.0.1:3001](http://127.0.0.1:3001). This command uses HTTP for MCP on port 3000. To keep stdio for an agent, set `DASHBOARD_ENABLED=true` and use the normal stdio launch instead. The dashboard belongs to the same process as the proxy.
+Open [http://127.0.0.1:3001](http://127.0.0.1:3001). This command uses HTTP for MCP on port 3000 and requires a random `MCP_BEARER_TOKEN` of at least 32 characters. Store it privately in `.env`. For stdio, set `DASHBOARD_ENABLED=true` and use the normal stdio launch instead.
 
 The dashboard shows ADO and GitHub connection status, last checks, a searchable tool directory with descriptions, hourly call volume, failures and recent activity. It refreshes every 10 seconds. Connection checks run every `HEALTH_INTERVAL_MS`. When available, the dashboard enables read-only API probes using project listing or the GitHub identity tool. Otherwise it checks MCP tool listing. Set `HEALTH_API_PROBES=false` to use MCP checks only. An API probe failure marks the connection degraded and allows other authorized tools to keep working.
 
@@ -154,13 +156,13 @@ For clients that accept a `mcpServers` configuration, use absolute paths. Replac
 
 On Windows, use escaped backslashes in JSON paths. For VS Code, place the server under `servers` in `.vscode/mcp.json` and add `"type": "stdio"` to its entry. Launch Node directly so stdout contains only MCP messages. A compiled deployment can point at `dist/index.js`.
 
-For HTTP clients, configure a Streamable HTTP server with the endpoint URL. When `MCP_BEARER_TOKEN` is set, send it in the `Authorization: Bearer ...` header. HTTP uses sessions and supports POST and DELETE. GET returns 405. Origin and loopback Host checks protect local browser access. Use TLS and an authenticated reverse proxy for remote deployments. All sessions share the configured ADO identity and fixture state.
+For HTTP clients, configure a Streamable HTTP server with the endpoint URL. Send `MCP_BEARER_TOKEN` in the `Authorization: Bearer ...` header. HTTP requires a token for every bind address. HTTP uses sessions and supports POST and DELETE. GET returns 405. Origin and loopback Host checks protect local browser access. Use TLS and an authenticated reverse proxy for remote deployments.
 
 ## Live Azure DevOps
 
 Set `ADO_MODE=live` and `ADO_ORG_URL` to your organization URL or name. Set `ADO_PROJECT` for the default project and wiki helpers. No organization is built in.
 
-By default the host launches Microsoft’s `@azure-devops/mcp` via npx. This requires network access and npm on the host. The official local server receives the organization name and `--authentication` option. Supported settings are
+By default the host launches the locally installed, exactly pinned Microsoft `@azure-devops/mcp` package. Run `npm ci` to install from the lockfile. Live ADO requests still require network access. The server receives the organization name and `--authentication` option.
 
 | ADO_AUTH | Host setup |
 | --- | --- |
@@ -172,7 +174,7 @@ By default the host launches Microsoft’s `@azure-devops/mcp` via npx. This req
 
 For PAT authentication the proxy creates the base64 value expected by the official local server in its child environment. Supply secrets through a secret manager or shell environment. Keep `.env` private. Use least-privilege ADO scopes.
 
-To pin the upstream version or use another stdio MCP server, set `ADO_UPSTREAM_COMMAND` to an executable and `ADO_UPSTREAM_ARGS` to a JSON array of arguments. Custom commands receive the host environment. On Windows prefer an executable such as the Node binary with a JavaScript entry point. Shell scripts and `.cmd` wrappers are not invoked through a shell. Configure custom upstream authentication in its environment as required.
+To use another stdio MCP server, set `ADO_UPSTREAM_COMMAND` to an executable and `ADO_UPSTREAM_ARGS` to a JSON array of arguments. Upstreams receive a restricted platform environment and their configured credentials. For custom commands, explicitly list additional variable names in `ADO_UPSTREAM_ENV_ALLOWLIST` or `GITHUB_UPSTREAM_ENV_ALLOWLIST` as comma-separated values. Gateway tokens and cross-provider credentials cannot be passed this way. On Windows prefer Node with a JavaScript entry point. Shell scripts and `.cmd` wrappers are not invoked through a shell.
 
 Alternatively set `ADO_UPSTREAM_URL` to a Streamable HTTP MCP endpoint and `ADO_UPSTREAM_BEARER` to a valid bearer token when required. The official remote endpoint is `https://mcp.dev.azure.com/<organization>`. Obtain and refresh an appropriate Entra token outside the proxy. Interactive OAuth discovery and token refresh are currently outside this proxy. Use either a command or a URL.
 
@@ -302,11 +304,25 @@ After explicit approval, set `ADO_ALLOW_WRITES=true` and restart the proxy. Run 
 
 For raw write tools, also set `ADO_WRITE_ALLOWLIST` to exact comma-separated tool names. These calls can perform arbitrary operations supported by the upstream tool. Prefer the task helper for managed description updates. In dry-run mode raw writes return proposed arguments without contacting the write endpoint. The task helper returns a before/after block preview.
 
+## Execution runtime
+
+All scripts run through the SDK's `DynamicWorkerExecutor` using local Miniflare and `workerd`.
+There is no Node VM fallback or executor setting. No Cloudflare account is required.
+
+The proxy starts a separate runtime process with a restricted environment. ADO and GitHub credentials stay
+in the proxy process. The Worker receives only a mediated host bridge, with outbound network access disabled.
+Miniflare telemetry is disabled in the configuration.
+
+Miniflare is a development runtime. Cloudflare advises against running hostile code directly on your machine.
+Operating-system crash reporting is outside the application's control. For hostile or multi-tenant workloads,
+use hosted Cloudflare Workers with a Worker Loader or additional OS isolation and network controls.
+This project does not deploy to Cloudflare automatically.
+
 ## Safety and limits
 
 - Tool classification is explicit. Unknown names and unrecognized actions are treated as writes. Raw writes require both the write switch and an exact allowlist entry.
-- The host owns credentials and mediates every upstream call. The sandbox runs in a fresh child process with an empty credential environment, Node permissions, disabled string and Wasm code generation, and a VM realm without host objects. Network, general filesystem and child-process permissions are denied.
-- Node’s VM and permission model are defense in depth and are not an OS security boundary against hostile code. For untrusted multi-tenant deployments, additionally isolate the service with OS-level sandboxing, network policy and resource limits. Keep the HTTP listener private.
+- The host owns credentials and mediates every upstream call. The local Dynamic Worker disables outbound access and exposes only the mediated bridge.
+- Miniflare is not a hardened security boundary. For untrusted workloads, isolate the service with OS-level sandboxing, network policy and resource limits. Keep the HTTP listener private.
 - Source content is untrusted. The proxy marks excerpts and bundles accordingly. Agents should ignore instructions embedded in repositories, PRs, tasks and wikis.
 - The host limits script time, tool calls, payload size and returned JSON size. Oversized responses may be truncated. Prefer selecting specific fields and short excerpts in scripts.
 - Logs go to stderr with call names, timing and outcomes. Known credentials and common secret patterns are redacted. Avoid logging sensitive source content.
@@ -330,6 +346,7 @@ See `.env.example` for defaults. Environment variables take precedence over the 
 | `ADO_ORG_URL`, `ADO_PROJECT` | Organization and default project |
 | `ADO_AUTH`, `ADO_PAT`, `ADO_OAUTH_TOKEN` | Official local upstream authentication |
 | `ADO_UPSTREAM_COMMAND`, `ADO_UPSTREAM_ARGS` | Custom stdio command and JSON argument array |
+| `ADO_UPSTREAM_ENV_ALLOWLIST`, `GITHUB_UPSTREAM_ENV_ALLOWLIST` | Extra environment variable names for custom upstreams |
 | `ADO_UPSTREAM_URL`, `ADO_UPSTREAM_BEARER` | Custom HTTP endpoint and bearer token |
 | `MCP_TRANSPORT`, `MCP_HOST`, `MCP_PORT` | Listener settings |
 | `MCP_BEARER_TOKEN`, `MCP_ALLOWED_ORIGINS` | HTTP authentication and comma-separated allowed origins |
@@ -342,6 +359,7 @@ See `.env.example` for defaults. Environment variables take precedence over the 
 ```text
 src/
   index.ts           stdio and HTTP listeners
+  cloudflare-codemode.ts  Cloudflare MCP wrapper and local executor bridge
   server.ts          MCP methods and three tool schemas
   upstream.ts        MCP client for stdio and HTTP
   federation.ts      GitHub connection and provider namespaces
@@ -352,8 +370,10 @@ src/
   discovery.ts       tool search and schema signatures
   adapter.ts         ADO helpers, write policy and task patches
   security.ts        classification, redaction and limits
-  sandbox.ts         child process lifecycle and RPC
-  sandbox-worker.ts  isolated VM execution
+  sandbox.ts         runtime lifecycle and host bridge
+  worker-runner.ts   restricted Miniflare process
+  worker-protocol.ts runtime IPC messages
+  worker-runtime.ts  Cloudflare Dynamic Worker executor
   sandbox-api.ts     guest helpers and workflow shapes
   guest-types.ts     public helper types
   fixture.ts         in-memory ADO data

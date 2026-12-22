@@ -1,7 +1,7 @@
 import type { Config } from "./config.ts";
 import { Adapter } from "./adapter.ts";
 import { describeTools, searchTools } from "./discovery.ts";
-import { execute } from "./sandbox.ts";
+import { executeWithCodeMode } from "./cloudflare-codemode.ts";
 import { scrub } from "./security.ts";
 import { object, string, type JsonObject, type Tool, type Upstream } from "./types.ts";
 import { protocolVersion } from "./upstream.ts";
@@ -53,7 +53,7 @@ export class Server {
           if (this.activeExecutions >= 4) throw new Error("Execution concurrency limit reached");
           this.activeExecutions++;
           try {
-            value = await execute(code, args.dryRun === true,
+            value = await executeWithCodeMode(code, args.dryRun === true,
               new Adapter(this.upstream, this.tools, this.cfg), this.cfg);
           } finally { this.activeExecutions--; }
         } else throw new Error("Unknown tool");

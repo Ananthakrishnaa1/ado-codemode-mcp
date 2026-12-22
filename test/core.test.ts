@@ -7,6 +7,7 @@ import { execute } from "../src/sandbox.ts";
 import { classify, capped, scrub } from "../src/security.ts";
 import { describeTools, searchTools } from "../src/discovery.ts";
 import { Server } from "../src/server.ts";
+import { executeWithCodeMode } from "../src/cloudflare-codemode.ts";
 
 async function setup(overrides = {}) {
   const cfg = { ...config(), mode: "fixture", project: "Demo", allowWrites: false, writeAllowlist: [], ...overrides };
@@ -79,6 +80,20 @@ test("raw writes are blocked or previewed and never bypass the policy", async ()
   assert.equal(preview.mutated, false);
   assert.equal((await run('return await ado.call("wit_work_item",{action:"update"});')).ok, false);
 });
+test("Cloudflare MCP wrapper routes raw calls through the local policy", async () => {
+  const { cfg, upstream, tools } = await setup();
+  const run = (code: string, dryRun = false) =>
+    executeWithCodeMode(code, dryRun, new Adapter(upstream, tools, cfg), cfg);
+  const read = await run('return await ado.call("wit_work_item", {action:"get", id:42});');
+  assert.equal(read.ok, true);
+  assert.equal((read.result as any).id, 42);
+  const write = 'return await ado.call("wit_work_item_write", {action:"update", id:42, updates:[]});';
+  const preview = await run(write, true);
+  assert.equal((preview.result as any).preview, true);
+  assert.equal(preview.mutated, false);
+  assert.equal((await run(write)).ok, false);
+});
+
 test("caps, redaction, workflow shapes and MCP tool surface", async () => {
   const { run, cfg, upstream, tools } = await setup({ output: 2048 });
   const r = await run('return "x".repeat(100000);');

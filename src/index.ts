@@ -9,6 +9,7 @@ import { AuditStore } from "./audit.ts";
 import { startDashboard } from "./dashboard.ts";
 import { Server } from "./server.ts";
 import { log, setLogSink } from "./security.ts";
+import { closeWorkerRuntime } from "./sandbox.ts";
 
 function equal(a: string, b: string): boolean {
   const x = Buffer.from(a), y = Buffer.from(b);
@@ -83,6 +84,7 @@ async function main() {
     stopping = true;
     if (timer) clearInterval(timer);
     http?.close(); dashboard?.close();
+    await closeWorkerRuntime();
     await upstream.close();
     setLogSink(); audit.close();
   };

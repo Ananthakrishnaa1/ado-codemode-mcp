@@ -44,16 +44,25 @@ export const html = `<!doctype html>
     </section>
   </div>
   <section id="directory" class="directory" aria-labelledby="directory-heading">
-    <div class="section-heading directory-heading"><div><h2 id="directory-heading">Tool directory</h2><p>Available upstream tools and their access policy.</p></div><span class="count" id="tool-count">0 tools</span></div>
-    <div class="filters">
-      <label class="sr" for="search">Search tools</label><input id="search" type="search" placeholder="Search tools or descriptions">
-      <label class="sr" for="filter">Provider</label><select id="filter"><option value="all">All providers</option><option value="ado">Azure DevOps</option><option value="github">GitHub</option></select>
-    </div>
-    <div class="table-wrap"><table class="tools-table"><thead><tr><th>Tool</th><th>Provider</th><th>Access</th><th>Description</th></tr></thead><tbody id="tools"></tbody></table></div>
+    <details id="directory-details">
+      <summary class="directory-toggle">
+        <div><h2 id="directory-heading">Tool directory</h2><p>Browse available tools and what they can do.</p></div>
+        <span class="count" id="tool-count">0 tools</span><span class="chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="directory-content">
+        <div class="filters">
+          <label class="sr" for="search">Search tools</label><input id="search" type="search" placeholder="Search tools or descriptions">
+          <label class="sr" for="filter">Provider</label><select id="filter"><option value="all">All providers</option><option value="ado">Azure DevOps</option><option value="github">GitHub</option></select>
+        </div>
+        <div class="table-wrap"><table class="tools-table"><thead><tr><th>Tool</th><th>Provider</th><th>Access</th><th>Description</th></tr></thead><tbody id="tools"></tbody></table></div>
+        <button id="more-tools" class="more-button" type="button" hidden>Show more tools</button>
+      </div>
+    </details>
   </section>
   <section id="activity" class="directory" aria-labelledby="activity-heading">
-    <div class="section-heading directory-heading"><div><h2 id="activity-heading">Recent activity</h2><p>Latest recorded proxy and upstream events.</p></div><span class="count">Latest 50</span></div>
-    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Event</th><th>Provider</th><th>Tool</th><th>Duration</th><th>State</th></tr></thead><tbody id="events"></tbody></table></div>
+    <div class="section-heading directory-heading"><div><h2 id="activity-heading">Recent activity</h2><p>What your agent and connections have been doing.</p></div><span class="count" id="activity-count">Recent events</span></div>
+    <div id="events" class="activity-list"></div>
+    <button id="more-events" class="more-button" type="button" hidden>Show older activity</button>
   </section>
   <footer><span>Code Mode</span><span>Local, read-only dashboard</span></footer>
 </main>
@@ -125,6 +134,29 @@ main{max-width:1280px;margin:auto;padding:0 32px 24px}
 .directory{padding:18px;margin-top:14px;scroll-margin-top:76px}
 .directory-heading{margin-bottom:14px}
 .directory-heading p{font-size:13px;margin-top:2px}
+.directory-toggle{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}
+.directory-toggle::-webkit-details-marker{display:none}
+.directory-toggle .count{margin-left:auto}
+.directory-toggle p{font-size:13px;color:var(--muted);margin-top:2px}
+.directory-toggle:focus-visible,.more-button:focus-visible,.event-details summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.chevron{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px;flex:none}
+details[open] > .directory-toggle .chevron{transform:rotate(225deg);margin-top:6px}
+.directory-content{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.more-button{font:inherit;color:var(--green);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 12px;margin-top:12px;cursor:pointer;font-weight:600}
+.more-button:hover{background:var(--green-soft)}
+[hidden]{display:none!important}
+.activity-list{display:grid}
+.activity-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.activity-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:var(--soft);color:var(--muted);font-weight:700}
+.activity-icon.good{background:var(--green-soft);color:var(--green)}
+.activity-icon.bad{background:#faece9;color:var(--red)}
+.activity-title{font-weight:650;color:var(--ink)}
+.activity-description,.activity-time,.event-details{color:var(--muted);font-size:12px}
+.activity-time{white-space:nowrap}
+.event-details{margin-top:4px;overflow-wrap:anywhere}
+.event-details summary{cursor:pointer;width:fit-content;color:var(--green)}
+.event-details p{margin-top:3px}
+@media(max-width:480px){.activity-row{grid-template-columns:28px minmax(0,1fr)}.activity-time{grid-column:2}.directory-toggle{flex-wrap:wrap}}
 .filters{display:flex;gap:8px;margin-bottom:12px}
 input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid #cdd1c8;border-radius:6px;padding:8px 11px;min-height:38px}
 input{width:min(360px,100%);min-width:0}
@@ -173,7 +205,8 @@ const el = (tag, cls, text) => {
 const label = p => p === "ado" ? "Azure DevOps" : p === "github" ? "GitHub" : "Proxy";
 const time = value => value ? new Date(value).toLocaleString() : "—";
 const shortTime = value => value ? new Date(value).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "—";
-let inventory = [], inventoryKey = "";
+let inventory = [], inventoryKey = "", toolLimit = 15;
+let currentEvents = [], eventKey = "", eventLimit = 10;
 function renderProviders(providers) {
   byId("providers").replaceChildren(...providers.map(p => {
     const card = el("article", "provider");
@@ -208,7 +241,7 @@ function renderTools() {
   const filtered = inventory.filter(t => (filter === "all" || t.provider === filter) &&
     (t.name + " " + t.description).toLowerCase().includes(query));
   byId("tool-count").textContent = filtered.length + " of " + inventory.length + " tools";
-  const rows = filtered.map(t => {
+  const rows = filtered.slice(0, toolLimit).map(t => {
     const row = el("tr"), name = el("td"), access = el("td");
     name.append(el("code", "", t.name));
     access.append(el("span", "access " + (t.policy === "read" ? "read" : ""), t.policy === "read" ? "Read" : "Restricted"));
@@ -217,6 +250,9 @@ function renderTools() {
   });
   if (!rows.length) rows.push(emptyRow(4, "No matching tools."));
   byId("tools").replaceChildren(...rows);
+  const more = byId("more-tools");
+  more.hidden = filtered.length <= toolLimit;
+  more.textContent = "Show more tools (" + (filtered.length - toolLimit) + " remaining)";
 }
 function emptyRow(columns, message) {
   const row = el("tr"), cell = el("td", "empty", message);
@@ -255,19 +291,87 @@ function renderChart(rows) {
     chart.append(empty);
   }
 }
-function renderEvents(events) {
-  const rows = events.map(e => {
-    const row = el("tr");
-    if (e.executionId) row.title = "Execution " + e.executionId;
-    const state = e.ok === 0 ? "Failed" : e.mutated === 1 ? "Write dispatched" :
-      e.dryRun === 1 ? "Dry run" : e.ok === 1 ? "OK" : e.status || "—";
-    for (const value of [time(e.time), e.event.replaceAll("_"," "), label(e.provider),
-      e.tool || "—", e.durationMs == null ? "—" : e.durationMs + " ms"]) row.append(el("td", "", value));
-    row.append(el("td", state === "Failed" || state === "degraded" ? "bad" : state === "OK" || state === "connected" ? "good" : "", state));
+function toolSubject(tool) {
+  const name = (tool || "").replace(/^github__/, "");
+  if (/^(wit_|search_workitem)/.test(name)) return "work items";
+  if (/^(wiki_|wiki$|search_wiki)/.test(name)) return "wiki pages";
+  if (/^(search_code|repo_file|repo_get_file|get_file_contents)/.test(name)) return "code files";
+  if (/pull_request/.test(name)) return "pull requests";
+  if (/branch/.test(name)) return "branches";
+  if (/commit/.test(name)) return "commits";
+  if (/^(repo_|search_repositories)/.test(name)) return "repositories";
+  if (/^core_.*project/.test(name)) return "projects";
+  return "information";
+}
+function eventText(e) {
+  if (e.event === "connection_status") {
+    const states = {connected:"Connected", connecting:"Connecting", degraded:"Needs attention", disabled:"Disabled"};
+    return {title:label(e.provider) + " connection", description:states[e.status] || "Status changed",
+      tone:e.status === "connected" ? "good" : e.status === "degraded" ? "bad" : ""};
+  }
+  if (e.event === "partial_batch_failure") return {title:"Some requests could not finish",
+    description:(e.count || 0) + " source requests failed in a group.", tone:"bad"};
+  if (e.event === "script_end") {
+    const outcome = e.ok === 0 ? "Did not finish" : e.dryRun === 1 ? "Preview completed" : "Completed";
+    const change = e.mutated === 1 ? " A change was sent; check the source if the request failed." : "";
+    return {title:"Agent task " + outcome.toLowerCase(), description:(e.calls || 0) + " tool calls." + change,
+      tone:e.ok === 0 ? "bad" : "good"};
+  }
+  const subject = toolSubject(e.tool);
+  const action = e.action || "";
+  const verb = /^(search_code|search_workitem|search_wiki|search_repositories)$/.test((e.tool || "").replace(/^github__/, "")) ? "Searched" :
+    /^(create|add)$/.test(action) ? "Added" : /^(update)$/.test(action) ? "Updated" :
+    /^(delete|remove)$/.test(action) ? "Removed" : /^list/.test(action) ? "Listed" :
+    /^get/.test(action) || e.kind === "read" ? "Read" : "Used";
+  const infinitives = {Searched:"search", Added:"add", Updated:"update", Removed:"remove", Listed:"list", Read:"read", Used:"use"};
+  const title = e.ok === 0 ? "Could not " + infinitives[verb] + " " + subject :
+    e.kind === "write" ? "Requested a change to " + subject : verb + " " + subject;
+  const description = e.ok === 0 ? label(e.provider) + " request failed." :
+    e.kind === "write" ? label(e.provider) + " change request sent." : label(e.provider) + " request completed.";
+  return {title, description, tone:e.ok === 0 ? "bad" : e.ok === 1 ? "good" : ""};
+}
+function relativeTime(value) {
+  const ms = Date.now() - new Date(value).getTime();
+  if (!Number.isFinite(ms)) return "-";
+  if (ms < 60000) return "Just now";
+  if (ms < 3600000) return Math.floor(ms / 60000) + " min ago";
+  if (ms < 86400000) return Math.floor(ms / 3600000) + " hr ago";
+  return new Date(value).toLocaleDateString();
+}
+function eventId(e) {
+  return [e.time, e.event, e.tool, e.executionId, e.action].join("|");
+}
+function renderEvents(events, force = false) {
+  const visible = events.filter(e => e.event !== "script_start");
+  const key = JSON.stringify(visible);
+  const list = byId("events");
+  if (!force && key === eventKey) {
+    list.querySelectorAll("[data-time]").forEach(n => { n.textContent = relativeTime(n.dataset.time); });
+    return;
+  }
+  eventKey = key;
+  const opened = new Set(Array.from(list.querySelectorAll("details[open]"), d => d.dataset.eventId));
+  const rows = visible.slice(0, eventLimit).map(e => {
+    const info = eventText(e), row = el("article", "activity-row");
+    const icon = el("span", "activity-icon " + info.tone, info.tone === "bad" ? "!" : info.tone === "good" ? "✓" : "·");
+    icon.setAttribute("aria-hidden", "true");
+    const body = el("div");
+    body.append(el("div", "activity-title", info.title), el("p", "activity-description", info.description));
+    const details = el("details", "event-details");
+    details.dataset.eventId = eventId(e);
+    details.open = opened.has(details.dataset.eventId);
+    details.append(el("summary", "", "Technical details"));
+    for (const [name, value] of [["Tool", e.tool], ["Operation", e.action], ["Duration", e.durationMs == null ? null : e.durationMs + " ms"], ["Task ID", e.executionId]])
+      if (value) details.append(el("p", "", name + ": " + value));
+    if (details.childElementCount > 1) body.append(details);
+    const when = el("time", "activity-time", relativeTime(e.time));
+    when.dateTime = e.time; when.title = time(e.time); when.dataset.time = e.time;
+    row.append(icon, body, when);
     return row;
   });
-  if (!rows.length) rows.push(emptyRow(6, "No activity recorded yet."));
-  byId("events").replaceChildren(...rows);
+  list.replaceChildren(...(rows.length ? rows : [el("p", "empty", "No activity recorded yet.")]));
+  byId("activity-count").textContent = visible.length + " recent events";
+  byId("more-events").hidden = visible.length <= eventLimit;
 }
 async function refresh() {
   try {
@@ -275,7 +379,7 @@ async function refresh() {
     if (!response.ok) throw new Error("Unavailable");
     const data = await response.json();
     renderProviders(data.providers); renderMetrics(data.stats, data.tools);
-    renderChart(data.stats.hours); renderEvents(data.events);
+    renderChart(data.stats.hours); currentEvents = data.events; renderEvents(currentEvents);
     const key = JSON.stringify(data.tools);
     if (key !== inventoryKey) { inventory = data.tools; inventoryKey = key; renderTools(); }
     byId("refresh").textContent = data.storage === "degraded" ? "Storage degraded" : "Updated " + shortTime(new Date());
@@ -285,10 +389,15 @@ async function refresh() {
     byId("refresh-dot").className = "status-dot warn";
   }
 }
-byId("search").addEventListener("input", renderTools);
-byId("filter").addEventListener("change", renderTools);
+function resetToolPage() { toolLimit = 15; renderTools(); }
+byId("search").addEventListener("input", resetToolPage);
+byId("filter").addEventListener("change", resetToolPage);
+byId("more-tools").addEventListener("click", () => { toolLimit += 15; renderTools(); });
+byId("more-events").addEventListener("click", () => { eventLimit += 10; renderEvents(currentEvents, true); });
+document.querySelector('nav a[href="#directory"]').addEventListener("click", () => { byId("directory-details").open = true; });
 function updateNav() {
   const hash = location.hash || "#overview";
+  if (hash === "#directory") byId("directory-details").open = true;
   document.querySelectorAll("nav a").forEach(a => {
     a.classList.toggle("active", a.getAttribute("href") === hash);
     if (a.getAttribute("href") === hash) a.setAttribute("aria-current","location");

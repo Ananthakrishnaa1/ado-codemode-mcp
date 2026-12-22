@@ -10,6 +10,9 @@ function choice(name: string, fallback: string, choices: string[]): string {
   if (!choices.includes(value)) throw new Error("Invalid " + name);
   return value;
 }
+function envKeys(name: string): string[] {
+  return (process.env[name] || "").split(",").map(x => x.trim()).filter(Boolean);
+}
 export function config() {
   const orgInput = process.env.ADO_ORG_URL || "";
   let org = orgInput;
@@ -48,8 +51,8 @@ export function config() {
   const transport = choice("MCP_TRANSPORT", "stdio", ["stdio", "http"]);
   const host = process.env.MCP_HOST || "127.0.0.1";
   const bearer = process.env.MCP_BEARER_TOKEN || "";
-  if (transport === "http" && !["127.0.0.1", "::1", "localhost"].includes(host) && !bearer)
-    throw new Error("MCP_BEARER_TOKEN is required for non-loopback HTTP binds");
+  if (transport === "http" && !/^[A-Za-z0-9._~+\/-]{32,}={0,2}$/.test(bearer))
+    throw new Error("MCP_BEARER_TOKEN must be a bearer token of at least 32 characters for HTTP transport");
   if (transport === "http" && !isIP(host) && host !== "localhost") throw new Error("MCP_HOST must be an IP address or localhost");
   const upstreamUrl = process.env.ADO_UPSTREAM_URL || "";
   if (upstreamUrl) {
@@ -67,6 +70,8 @@ export function config() {
   }
   return {
     mode, adoConfigured, transport, host, bearer, org, auth, upstreamUrl, args: args as string[],
+    adoEnvAllowlist: envKeys("ADO_UPSTREAM_ENV_ALLOWLIST"),
+    githubEnvAllowlist: envKeys("GITHUB_UPSTREAM_ENV_ALLOWLIST"),
     githubMode, githubOrg, githubCommand, githubUrl, githubToken, githubArgs: githubArgs as string[],
     githubRepoMap: repoMap as Record<string, string>,
     dashboardEnabled: process.env.DASHBOARD_ENABLED === "true",

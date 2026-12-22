@@ -2,7 +2,7 @@
 
 # ADO Code Mode MCP
 
-**One small MCP interface for Azure DevOps and GitHub.**
+**One small MCP interface for Azure DevOps and GitHub, powered by Cloudflare Code Mode.**
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Node.js 26+](https://img.shields.io/badge/Node.js-26%2B-347D39?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -10,13 +10,34 @@
 
 </div>
 
-Agents can search repositories, read work items and wikis, and build implementation plans through short, sandboxed scripts. GitHub can take over code search when ADO returns no matches.
+## `@cloudflare/codemode`
 
-![Code Mode architecture](docs/codemode-flow.svg)
+LLMs are better at writing code than calling tools — they've seen millions of lines of real-world code but only contrived tool-calling examples.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Runtime["Local Miniflare / workerd"]
+        Runner["DynamicWorkerExecutor"] --> Guest["Dynamic Worker"]
+    end
+    Agent["Copilot / MCP agent"] --> Proxy["Local MCP proxy"]
+    Proxy --> Runner
+    Guest --> Bridge["Host tool bridge"]
+    Bridge --> ADO["Azure DevOps MCP"]
+    Bridge --> GitHub["GitHub MCP"]
+    Proxy --> Audit["SQLite audit log"]
+    Proxy --> Dashboard
+    Dashboard["Local dashboard"] --> Audit
+```
+
+The host owns credentials and authorizes tool calls. Generated code runs in the Worker with outbound networking disabled. Live ADO and GitHub requests use the host connection.
 
 ## Why Code Mode?
 
 Inspired by [Cloudflare's Code Mode](https://blog.cloudflare.com/code-mode/), the proxy exposes just three tools.
+It uses Cloudflare's `DynamicWorkerExecutor` through local Miniflare. No Cloudflare account is required.
+See the [runtime guide](docs/guide.md#execution-runtime) for local Dynamic Worker limitations.
 
 | Tool | Purpose |
 | --- | --- |
@@ -31,14 +52,36 @@ Less schema and intermediate data in the model context can reduce token cost and
 Requires Node.js 26+.
 
 ```powershell
+npm ci
 Copy-Item .env.example .env  # Skip if .env already exists
-# Set ADO_ORG_URL and authentication in .env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Set `ADO_ORG_URL` and `ADO_AUTH` in your private `.env`. Copy the generated value into `MCP_BEARER_TOKEN`. HTTP requires a random token of at least 32 characters, including on localhost. The dashboard command starts HTTP mode.
+
+```dotenv
+ADO_ORG_URL=https://dev.azure.com/<organization>
+ADO_AUTH=interactive
+MCP_BEARER_TOKEN=<generated-token>
+```
+
+```powershell
 npm run dashboard
 ```
 
 Open [Dashboard](http://127.0.0.1:3001/) · MCP endpoint `http://127.0.0.1:3000/mcp`
 
 For GitHub, set `GITHUB_MODE=live`, `GITHUB_ORG` and `GITHUB_MCP_TOKEN` in your private `.env`.
+
+## Security setup
+
+- The official ADO MCP is pinned in the lockfile and launched from the local installation.
+- Upstream processes receive a restricted environment. Use `ADO_UPSTREAM_ENV_ALLOWLIST` or `GITHUB_UPSTREAM_ENV_ALLOWLIST` for additional variables needed by custom commands.
+- HTTP clients must send `Authorization: Bearer <generated-token>`. Keep the token private and use the same value as `MCP_BEARER_TOKEN`.
+- For stdio clients, run `npm start` with `MCP_TRANSPORT=stdio`. Set `DASHBOARD_ENABLED=true` to also show the dashboard.
+- Writes are disabled by default. Use dry runs and enable writes only when needed.
+
+The local dashboard is read-only and accessible to local users. Keep the HTTP listener on loopback for local use.
 
 ## Learn more
 
