@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { Log, LogLevel, Miniflare, Request as WorkerRequest, Response as WorkerResponse } from "miniflare";
+import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Request as WorkerRequest, Response as WorkerResponse } from "miniflare";
 import type { HostMessage, RunnerMessage } from "./worker-protocol.ts";
 
 // This process receives a restricted environment from the host. No ADO or
@@ -66,7 +66,8 @@ async function start() {
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, format: "esm",
     platform: "browser", target: "es2022", external: ["cloudflare:*", "node:*"] });
   key = randomBytes(32).toString("hex");
-  mf = new Miniflare({
+  // Miniflare 5 provides this adapter for existing v4 Worker bindings.
+  mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, script: bundle.outputFiles[0].text, compatibilityDate: "2026-07-30",
     compatibilityFlags: ["nodejs_compat"], workerLoaders: { LOADER: {} },
     bindings: { ACCESS_KEY: key }, cf: false, telemetry: { enabled: false },
@@ -94,7 +95,7 @@ async function start() {
         }
       },
     },
-  });
+  }));
   await mf.ready;
   if (!stopping) send({ type: "ready" });
 }
