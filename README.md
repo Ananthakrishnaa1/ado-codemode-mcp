@@ -81,7 +81,7 @@ For GitHub, set `GITHUB_MODE=live`, `GITHUB_ORG` and `GITHUB_MCP_TOKEN` in your 
 ## Security setup
 
 - The official ADO MCP is pinned in the lockfile and launched from the local installation.
-- `npm audit` currently flags its MSAL 5 dependency ([advisory](https://github.com/advisories/GHSA-xcx6-jx8p-x3h5)). Until the upstream server updates, prefer `ADO_AUTH=azcli` with an active Azure CLI login or `ADO_AUTH=pat` with a scoped PAT over interactive sign-in.
+- The project pins patched transitive dependencies through npm overrides for MSAL and js-yaml. MSAL crosses a major version from the ADO server's declared range, so prefer `ADO_AUTH=azcli` or a scoped `ADO_AUTH=pat` until upstream supports the newer version. Recheck the overrides when updating upstream packages.
 - Upstream processes receive a restricted environment. Use `ADO_UPSTREAM_ENV_ALLOWLIST` or `GITHUB_UPSTREAM_ENV_ALLOWLIST` for additional variables needed by custom commands.
 - Local HTTP clients need no MCP token. HTTP binds to loopback only.
 - For stdio clients, run `npm start` with `MCP_TRANSPORT=stdio`. Set `DASHBOARD_ENABLED=true` to also show the dashboard.
