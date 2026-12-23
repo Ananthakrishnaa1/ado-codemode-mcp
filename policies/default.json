@@ -1,0 +1,45 @@
+{
+  "name": "ado-codemode-default",
+  "default_action": "deny",
+  "rules": [
+    {
+      "name": "allow-classified-reads",
+      "ruleAction": "allow",
+      "condition": { "kind": "read" }
+    },
+    {
+      "name": "allow-task-description-update",
+      "ruleAction": "allow",
+      "condition": {
+        "kind": "write",
+        "provider": "ado",
+        "tool": "wit_work_item_write",
+        "operation": "task-description-update",
+        "action": "update",
+        "writeEnabled": true
+      }
+    },
+    {
+      "name": "allow-work-item-update-preview",
+      "ruleAction": "allow",
+      "condition": {
+        "kind": "write",
+        "provider": "ado",
+        "tool": "wit_work_item_write",
+        "operation": "tool-call",
+        "action": "update",
+        "dryRun": true
+      }
+    },
+    {
+      "name": "deny-deletes",
+      "ruleAction": "deny",
+      "condition": { "action": "delete" }
+    },
+    {
+      "name": "deny-github-writes",
+      "ruleAction": "deny",
+      "condition": { "kind": "write", "provider": "github" }
+    }
+  ]
+}

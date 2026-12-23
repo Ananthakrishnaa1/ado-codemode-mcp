@@ -1,6 +1,7 @@
 import type { Config } from "./config.ts";
 import { randomUUID } from "node:crypto";
 import { capped, classify, log, mayWrite, safeAction, scrub } from "./security.ts";
+import { ToolGovernance } from "./governance.ts";
 import { integer, object, string, type JsonObject, type Tool, type Upstream } from "./types.ts";
 
 export const START = "<!-- agent-repo-context:start -->";
@@ -40,13 +41,15 @@ export class Adapter {
   readonly executionId = randomUUID();
   private upstream: Upstream;
   private cfg: Config;
+  private governance: ToolGovernance;
   readonly tools: Map<string, Tool>;
   calls = 0;
   mutated = false;
   private active = true;
   cancel() { this.active = false; }
-  constructor(upstream: Upstream, tools: Tool[], cfg: Config) {
+  constructor(upstream: Upstream, tools: Tool[], cfg: Config, governance = new ToolGovernance(cfg.governancePolicyPath)) {
     this.upstream = upstream; this.tools = new Map(tools.map(t => [t.name, t])); this.cfg = cfg;
+    this.governance = governance;
   }
   private find(...names: string[]): Tool {
     for (const n of names) { const t = this.tools.get(n); if (t) return t; }
@@ -58,6 +61,19 @@ export class Adapter {
     const tool = this.find(name);
     if (Buffer.byteLength(JSON.stringify(args)) > this.cfg.payload) throw new Error("Tool arguments exceed limit");
     const kind = classify(tool, args);
+    const writeEnabled = this.cfg.allowWrites && !name.startsWith("github__") && (internal || mayWrite(this.cfg, name));
+    const action = typeof args.action === "string" && /^[a-z][a-z0-9_]{0,79}$/.test(args.action) ? args.action : null;
+    const decision = Object.hasOwn(args, "action") && !action ? { allowed: false, rule: "invalid-action" } : this.governance.evaluate({
+      kind, provider: name.startsWith("github__") ? "github" : "ado", tool: name,
+      action, operation: internal ? "task-description-update" : "tool-call", dryRun, writeEnabled,
+    });
+    const status = decision.allowed ? (kind === "write" && dryRun ? "preview" : "allow") : "deny";
+    log("policy_decision", { name, kind, action: safeAction(args.action), executionId: this.executionId,
+      status, policyRule: decision.rule, dryRun, ok: decision.allowed });
+    if (!decision.allowed) {
+      if (kind === "write" && name.startsWith("github__") && !dryRun) throw new Error("GitHub writes are disabled");
+      throw new Error((kind === "write" ? "Write blocked: " : "Policy blocked: ") + name + " (" + decision.rule + ")");
+    }
     if (kind === "write" && dryRun) return { preview: true, tool: name,
       diff: { before: null, after: scrub(args), note: "Proposed arguments. Current state was not fetched." }, mutated: false };
     if (kind === "write" && name.startsWith("github__")) throw new Error("GitHub writes are disabled");

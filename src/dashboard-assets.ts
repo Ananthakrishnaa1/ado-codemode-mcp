@@ -304,6 +304,12 @@ function toolSubject(tool) {
   return "information";
 }
 function eventText(e) {
+  if (e.event === "policy_decision") {
+    const denied = e.status === "deny";
+    return {title:denied ? "Governance blocked a request" : e.status === "preview" ? "Governance allowed a preview" : "Governance allowed a request",
+      description:label(e.provider) + " · " + (e.tool || "tool") + " · Rule " + (e.policyRule || "default-deny"),
+      tone:denied ? "bad" : ""};
+  }
   if (e.event === "connection_status") {
     const states = {connected:"Connected", connecting:"Connecting", degraded:"Needs attention", disabled:"Disabled"};
     return {title:label(e.provider) + " connection", description:states[e.status] || "Status changed",
@@ -342,7 +348,7 @@ function eventId(e) {
   return [e.time, e.event, e.tool, e.executionId, e.action].join("|");
 }
 function renderEvents(events, force = false) {
-  const visible = events.filter(e => e.event !== "script_start");
+  const visible = events.filter(e => e.event !== "script_start" && !(e.event === "policy_decision" && e.status === "allow"));
   const key = JSON.stringify(visible);
   const list = byId("events");
   if (!force && key === eventKey) {

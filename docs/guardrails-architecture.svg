@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="535" viewBox="0 0 1100 535" role="img" aria-labelledby="title desc">
+  <title id="title">Microsoft Agent Governance Toolkit integration</title>
+  <desc id="desc">The agent sends code to the local MCP proxy and Cloudflare Dynamic Worker. Tool calls return to the host bridge. The Microsoft policy engine checks each call alongside existing write and dry-run restrictions before calls reach ADO or GitHub. Policy decisions are recorded in SQLite.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#64748b"/>
+    </marker>
+    <marker id="greenArrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#087f68"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1098" height="533" rx="16" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#1e293b">
+    <text x="26" y="35" font-size="22" font-weight="700">Governance architecture</text>
+    <rect x="800" y="20" width="15" height="15" rx="3" fill="#dff7ed" stroke="#087f68"/>
+    <text x="823" y="33" font-size="14">Governance policy</text>
+    <rect x="470" y="50" width="600" height="119" rx="12" fill="#e8eef5" stroke="#a8b6c7"/>
+    <text x="487" y="72" font-size="15" font-weight="600">Local Miniflare / workerd</text>
+    <g fill="none" stroke="#64748b" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)">
+      <path d="M185 113 H220"/>
+      <path d="M420 113 H490"/>
+      <path d="M730 113 H800"/>
+      <path d="M920 146 V212 H320 V265"/>
+      <path d="M420 300 H470"/>
+      <path d="M710 300 H760"/>
+      <path d="M915 335 V385"/>
+    </g>
+    <g fill="none" stroke="#087f68" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#greenArrow)">
+      <path d="M590 335 V419 H105 V335"/>
+    </g>
+    <g fill="#fff" stroke="#94a3b8" stroke-width="1.5">
+      <rect x="25" y="80" width="160" height="66" rx="9"/>
+      <rect x="220" y="80" width="200" height="66" rx="9"/>
+      <rect x="490" y="80" width="240" height="66" rx="9"/>
+      <rect x="800" y="80" width="240" height="66" rx="9"/>
+      <rect x="220" y="265" width="200" height="70" rx="9"/>
+      <rect x="760" y="265" width="310" height="70" rx="9"/>
+      <rect x="760" y="385" width="310" height="65" rx="9"/>
+      <rect x="25" y="265" width="160" height="70" rx="9"/>
+    </g>
+    <rect x="470" y="265" width="240" height="70" rx="9" fill="#dff7ed" stroke="#087f68" stroke-width="2"/>
+    <g text-anchor="middle" font-size="17" font-weight="600">
+      <text x="105" y="107">MCP agent</text>
+      <text x="320" y="107">Local MCP proxy</text>
+      <text x="610" y="107">DynamicWorkerExecutor</text>
+      <text x="920" y="107">Dynamic Worker</text>
+      <text x="320" y="293">Host tool bridge</text>
+      <text x="590" y="293" fill="#065f4e">Microsoft AGT policy</text>
+      <text x="915" y="293">Existing host restrictions</text>
+      <text x="915" y="413">ADO / GitHub MCP</text>
+      <text x="105" y="293">SQLite audit</text>
+    </g>
+    <g text-anchor="middle" font-size="13" fill="#475569">
+      <text x="105" y="128">Generates code</text>
+      <text x="320" y="128">Node.js host</text>
+      <text x="610" y="128">Trusted runtime</text>
+      <text x="920" y="128">Runs generated code</text>
+      <text x="320" y="315">Receives tool calls</text>
+      <text x="590" y="315" fill="#065f4e">Evaluate each call locally</text>
+      <text x="915" y="315">Write permissions and dry runs</text>
+      <text x="915" y="434">Allowed calls only</text>
+      <text x="105" y="315">Add decision events</text>
+    </g>
+    <text x="435" y="205" text-anchor="middle" font-size="13" fill="#475569">Mediated tool calls</text>
+    <text x="26" y="486" font-size="15" font-weight="600">Policy decision</text>
+    <text x="26" y="510" font-size="14" fill="#475569">Allow or deny before the upstream call. Dashed lines show audit events. Existing restrictions remain active.</text>
+  </g>
+</svg>

@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 function numberEnv(name: string, fallback: number, min: number, max: number): number {
   const n = Number(process.env[name] || fallback);
   if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error("Invalid " + name);
@@ -65,6 +67,7 @@ export function config() {
     if (auth === "envvar" && !process.env.ADO_OAUTH_TOKEN) throw new Error("ADO_OAUTH_TOKEN is required for envvar authentication");
   }
   return {
+    governancePolicyPath: process.env.GOVERNANCE_POLICY_PATH || fileURLToPath(new URL("../policies/default.json", import.meta.url)),
     mode, adoConfigured, transport, host, org, auth, upstreamUrl, args: args as string[],
     adoEnvAllowlist: envKeys("ADO_UPSTREAM_ENV_ALLOWLIST"),
     githubEnvAllowlist: envKeys("GITHUB_UPSTREAM_ENV_ALLOWLIST"),

@@ -1,5 +1,6 @@
 import type { Config } from "./config.ts";
 import { Adapter } from "./adapter.ts";
+import { ToolGovernance } from "./governance.ts";
 import { describeTools, searchTools } from "./discovery.ts";
 import { executeWithCodeMode } from "./cloudflare-codemode.ts";
 import { scrub } from "./security.ts";
@@ -20,7 +21,11 @@ export class Server {
   private upstream: Upstream;
   private tools: Tool[];
   private activeExecutions = 0;
-  constructor(cfg: Config, upstream: Upstream, tools: Tool[]) { this.cfg = cfg; this.upstream = upstream; this.tools = tools; }
+  private governance: ToolGovernance;
+  constructor(cfg: Config, upstream: Upstream, tools: Tool[]) {
+    this.cfg = cfg; this.upstream = upstream; this.tools = tools;
+    this.governance = new ToolGovernance(cfg.governancePolicyPath);
+  }
   setTools(tools: Tool[]) { this.tools = tools; }
   async handle(message: unknown): Promise<JsonObject | undefined> {
     let id: unknown = null;
@@ -54,7 +59,7 @@ export class Server {
           this.activeExecutions++;
           try {
             value = await executeWithCodeMode(code, args.dryRun === true,
-              new Adapter(this.upstream, this.tools, this.cfg), this.cfg);
+              new Adapter(this.upstream, this.tools, this.cfg, this.governance), this.cfg);
           } finally { this.activeExecutions--; }
         } else throw new Error("Unknown tool");
         result = { content: [{ type: "text", text: JSON.stringify(scrub(value)) }] };

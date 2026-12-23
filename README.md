@@ -20,6 +20,24 @@ LLMs are better at writing code than calling tools — they've seen millions of 
 
 The host owns credentials and authorizes tool calls. Generated code runs in the Worker with outbound networking disabled. Live ADO and GitHub requests use the host connection.
 
+## Governance
+
+The host uses the [Microsoft Agent Governance Toolkit](https://github.com/microsoft/agent-governance-toolkit) TypeScript policy engine to check each upstream tool call. The green box shows the policy check.
+
+![Microsoft governance policy at the host tool boundary](docs/guardrails-architecture.svg)
+
+The [default policy](policies/default.json) allows classified reads, work-item update previews and task-description updates through the safe helper when writes are enabled. Live raw writes, deletes and GitHub writes are blocked by default. Decisions and rule names are recorded in SQLite without tool arguments.
+
+The bundled policy loads automatically. To select it explicitly in `.env`, use the following and restart the proxy.
+
+```dotenv
+GOVERNANCE_POLICY_PATH=policies/default.json
+```
+
+Task-description updates also require `ADO_ALLOW_WRITES=true`. The helper preserves human notes and checks the work-item revision. Raw writes require a separately edited policy and `ADO_WRITE_ALLOWLIST`. Invalid policy files stop startup.
+
+The SDK evaluates tool actions locally. It does not validate generated JavaScript or provide human approval. Cloudflare handles execution isolation. The Microsoft SDK is pinned to a public preview release.
+
 ## Why Code Mode?
 
 Inspired by [Cloudflare's Code Mode](https://blog.cloudflare.com/code-mode/), the proxy exposes just three tools.

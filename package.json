@@ -27,6 +27,7 @@
     "@azure-devops/mcp": "2.11.1",
     "@cfworker/json-schema": "^4.1.9",
     "@cloudflare/codemode": "^0.5.11",
+    "@microsoft/agent-governance-sdk": "5.0.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "esbuild": "^0.28.2",
     "miniflare": "5.20261217.1",
