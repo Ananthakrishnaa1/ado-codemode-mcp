@@ -8,24 +8,29 @@ export interface AuditEvent {
   time: string; event: string; provider: string; tool: string | null;
   kind: string | null; action: string | null;
   executionId: string | null;
+  policyRule: string | null;
   durationMs: number | null; ok: number | null; mutated: number | null;
   dryRun: number | null; calls: number | null; count: number | null; status: string | null;
 }
 function eventFrom(entry: Record<string, unknown>): AuditEvent | undefined {
   const event = String(entry.event || "");
-  if (!["script_start", "script_end", "upstream_call", "partial_batch_failure", "connection_status"].includes(event)) return;
-  const tool = event === "upstream_call" && typeof entry.name === "string" ? entry.name.slice(0, 160) : null;
+  if (!["script_start", "script_end", "upstream_call", "policy_decision", "partial_batch_failure", "connection_status"].includes(event)) return;
+  const tool = ["upstream_call", "policy_decision"].includes(event) && typeof entry.name === "string" ? entry.name.slice(0, 160) : null;
   const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : null;
   const bool = (v: unknown) => typeof v === "boolean" ? Number(v) : null;
   const provider = tool ? (tool.startsWith("github__") ? "github" : "ado") :
     entry.provider === "ado" || entry.provider === "github" ? entry.provider : "proxy";
   return { time: String(entry.time || new Date().toISOString()), event, provider, tool,
-    kind: event === "upstream_call" && (entry.kind === "read" || entry.kind === "write") ? entry.kind : null,
-    action: event === "upstream_call" ? safeAction(entry.action) : null,
+    kind: tool && (entry.kind === "read" || entry.kind === "write") ? entry.kind : null,
+    action: tool ? safeAction(entry.action) : null,
+    policyRule: event === "policy_decision" && typeof entry.policyRule === "string" &&
+      /^[a-zA-Z0-9_.-]{1,80}$/.test(entry.policyRule) ? entry.policyRule : null,
     executionId: typeof entry.executionId === "string" && /^[a-f0-9-]{36}$/.test(entry.executionId) ? entry.executionId : null,
     durationMs: num(entry.durationMs), ok: bool(entry.ok), mutated: bool(entry.mutated),
     dryRun: bool(entry.dryRun), calls: num(entry.upstreamCalls), count: num(entry.count),
-    status: typeof entry.status === "string" && ["connecting", "connected", "degraded", "disabled"].includes(entry.status) ? entry.status : null };
+    status: typeof entry.status === "string" && (event === "policy_decision"
+      ? ["allow", "deny", "preview"].includes(entry.status)
+      : ["connecting", "connected", "degraded", "disabled"].includes(entry.status)) ? entry.status : null };
 }
 export class AuditStore {
   private db?: DatabaseSync;
@@ -47,9 +52,9 @@ export class AuditStore {
       "calls INTEGER, count INTEGER, status TEXT, execution_id TEXT, kind TEXT, action TEXT) STRICT; " +
       "CREATE INDEX IF NOT EXISTS audit_time ON audit_events(time);");
     const columns = this.db.prepare("PRAGMA table_info(audit_events)").all();
-    for (const column of ["execution_id", "kind", "action"])
+    for (const column of ["execution_id", "kind", "action", "policy_rule"])
       if (!columns.some(row => row.name === column)) this.db.exec("ALTER TABLE audit_events ADD COLUMN " + column + " TEXT");
-    this.insert = this.db.prepare("INSERT INTO audit_events (time,event,provider,tool,duration_ms,ok,mutated,dry_run,calls,count,status,execution_id,kind,action) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    this.insert = this.db.prepare("INSERT INTO audit_events (time,event,provider,tool,duration_ms,ok,mutated,dry_run,calls,count,status,execution_id,kind,action,policy_rule) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     this.prune();
   }
   private prune() {
@@ -65,7 +70,7 @@ export class AuditStore {
     if (this.memory.length > 200) this.memory.pop();
     if (!this.insert || this.failed) return;
     try {
-      this.insert.run(e.time, e.event, e.provider, e.tool, e.durationMs, e.ok, e.mutated, e.dryRun, e.calls, e.count, e.status, e.executionId, e.kind, e.action);
+      this.insert.run(e.time, e.event, e.provider, e.tool, e.durationMs, e.ok, e.mutated, e.dryRun, e.calls, e.count, e.status, e.executionId, e.kind, e.action, e.policyRule);
       if (++this.writes % 100 === 0) this.prune();
     } catch {
       this.failed = true;
@@ -73,10 +78,11 @@ export class AuditStore {
     }
   }
   get storageStatus() { return this.failed ? "degraded" : this.db ? "sqlite" : "memory"; }
-  recent(limit = 50): AuditEvent[] {
+  recent(limit = 50, includeAllowedDecisions = true): AuditEvent[] {
     limit = Math.max(1, Math.min(200, limit));
-    if (!this.db || this.failed) return this.memory.slice(0, limit);
-    return this.db.prepare("SELECT time,event,provider,tool,duration_ms AS durationMs,ok,mutated,dry_run AS dryRun,calls,count,status,execution_id AS executionId,kind,action FROM audit_events ORDER BY id DESC LIMIT ?").all(limit) as unknown as AuditEvent[];
+    if (!this.db || this.failed) return this.memory.filter(e => includeAllowedDecisions || e.event !== "policy_decision" || e.status !== "allow").slice(0, limit);
+    const filter = includeAllowedDecisions ? "" : " WHERE NOT (event='policy_decision' AND status='allow')";
+    return this.db.prepare("SELECT time,event,provider,tool,duration_ms AS durationMs,ok,mutated,dry_run AS dryRun,calls,count,status,execution_id AS executionId,kind,action,policy_rule AS policyRule FROM audit_events" + filter + " ORDER BY id DESC LIMIT ?").all(limit) as unknown as AuditEvent[];
   }
   stats() {
     const cutoff = new Date(Date.now() - 86400000).toISOString();

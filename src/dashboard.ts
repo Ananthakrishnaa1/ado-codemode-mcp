@@ -32,7 +32,7 @@ export async function startDashboard(cfg: Config, audit: AuditStore, providers: 
           policy: classify(t) === "read" ? "read" : "restricted / action-dependent",
         }));
         send(200, "application/json", JSON.stringify(scrub({ providers: providers.map(p => p.health),
-          storage: audit.storageStatus, tools, stats: audit.stats(), events: audit.recent(50) })));
+          storage: audit.storageStatus, tools, stats: audit.stats(), events: audit.recent(50, false) })));
         return;
       }
       send(404, "text/plain", "Not found");

@@ -117,6 +117,7 @@ export async function execute(code: string, dryRun: boolean, adapter: Adapter, c
         reject(new Error("Sandbox timeout"));
         // A stuck runtime can affect other executions. Terminate it and fail
         // their pending requests rather than allowing runaway execution.
+        if (runtime === current) runtime = undefined;
         current.child.kill();
       }, cfg.timeout + 2000);
       current.pending.set(id, {
